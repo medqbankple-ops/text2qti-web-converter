@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text2QTI Converter for Canvas</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/markdown-it/13.0.2/markdown-it.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+        
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.95;
+        }
+        
+        .content {
+            padding: 40px;
+        }
+        
+        .upload-section {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9ff;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .upload-section:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+        }
+        
+        .upload-section.drag-over {
+            border-color: #764ba2;
+            background: #e8ebff;
+            transform: scale(1.02);
+        }
+        
+        .upload-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .upload-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 30px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            margin-top: 10px;
+        }
+        
+        .upload-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .textarea-section {
+            margin-top: 30px;
+        }
+        
+        .textarea-section h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+        }
+        
+        textarea {
+            width: 100%;
+            min-height: 300px;
+            padding: 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            resize: vertical;
+            transition: border-color 0.3s ease;
+        }
+        
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .convert-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 18px 50px;
+            border-radius: 30px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .convert-button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.5);
+        }
+        
+        .convert-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .info-section {
+            background: #f8f9ff;
+            padding: 25px;
+            border-radius: 10px;
+            margin-top: 30px;
+        }
+        
+        .info-section h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+        
+        .info-section ul {
+            list-style-position: inside;
+            line-height: 1.8;
+            color: #555;
+        }
+        
+        .info-section code {
+            background: #e8ebff;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+        
+        .error-message {
+            background: #fee;
+            border: 2px solid #fcc;
+            color: #c33;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        
+        .success-message {
+            background: #efe;
+            border: 2px solid #cfc;
+            color: #3c3;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        
+        .example-section {
+            background: #fff9e6;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            border-left: 4px solid #ffc107;
+        }
+        
+        .example-section h4 {
+            color: #ff8f00;
+            margin-bottom: 10px;
+        }
+        
+        .example-code {
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            white-space: pre-wrap;
+            overflow-x: auto;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef } = React;
+
+        function Text2QTIConverter() {
+            const [textContent, setTextContent] = useState('');
+            const [fileName, setFileName] = useState('');
+            const [message, setMessage] = useState({ type: '', text: '' });
+            const [isDragging, setIsDragging] = useState(false);
+            const fileInputRef = useRef(null);
+
+            const exampleQuiz = `Quiz title: Sample Quiz
+Quiz description: This is a sample quiz demonstrating text2qti format.
+
+1. What is 2+3?
+a) 6
+b) 1
+*c) 5
+
+2. Which of the following are prime numbers?
+[*] 2
+[*] 3
+[ ] 4
+[*] 5
+
+3. What is the square root of 4?
+= 2`;
+
+            const handleFileUpload = (event) => {
+                const file = event.target.files[0];
+                if (file) {
+                    processFile(file);
+                }
+            };
+
+            const processFile = (file) => {
+                if (!file.name.endsWith('.txt')) {
+                    setMessage({ type: 'error', text: 'Please upload a .txt file' });
+                    return;
+                }
+                
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    setTextContent(e.target.result);
+                    setFileName(file.name.replace('.txt', ''));
+                    setMessage({ type: 'success', text: `File "${file.name}" loaded successfully!` });
+                };
+                reader.onerror = () => {
+                    setMessage({ type: 'error', text: 'Error reading file' });
+                };
+                reader.readAsText(file);
+            };
+
+            const handleDragOver = (e) => {
+                e.preventDefault();
+                setIsDragging(true);
+            };
+
+            const handleDragLeave = (e) => {
+                e.preventDefault();
+                setIsDragging(false);
+            };
+
+            const handleDrop = (e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                
+                const file = e.dataTransfer.files[0];
+                if (file) {
+                    processFile(file);
+                }
+            };
+
+            const generateQTIZip = async () => {
+                if (!textContent.trim()) {
+                    setMessage({ type: 'error', text: 'Please provide quiz content' });
+                    return;
+                }
+
+                try {
+                    setMessage({ type: 'success', text: 'Converting to QTI format...' });
+                    
+                    const qtiXML = convertTextToQTI(textContent);
+                    const manifestXML = generateManifest();
+                    
+                    const zip = new JSZip();
+                    zip.file('assessment.xml', qtiXML);
+                    zip.file('imsmanifest.xml', manifestXML);
+                    
+                    const blob = await zip.generateAsync({ type: 'blob' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${fileName || 'quiz'}.zip`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    
+                    setMessage({ type: 'success', text: 'QTI file generated successfully! Check your downloads.' });
+                } catch (error) {
+                    setMessage({ type: 'error', text: `Error: ${error.message}` });
+                }
+            };
+
+            const convertTextToQTI = (text) => {
+                const lines = text.split('\n');
+                let quizTitle = 'Quiz';
+                let quizDescription = '';
+                let questionsXML = '';
+                let questionCount = 0;
+                
+                let currentQuestion = null;
+                let currentAnswers = [];
+                
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    
+                    // Parse quiz title
+                    if (line.startsWith('Quiz title:')) {
+                        quizTitle = line.substring('Quiz title:'.length).trim();
+                        continue;
+                    }
+                    
+                    // Parse quiz description
+                    if (line.startsWith('Quiz description:')) {
+                        quizDescription = line.substring('Quiz description:'.length).trim();
+                        continue;
+                    }
+                    
+                    // Parse question
+                    const questionMatch = line.match(/^(\d+)\.\s+(.+)$/);
+                    if (questionMatch) {
+                        // Save previous question if exists
+                        if (currentQuestion) {
+                            questionsXML += generateQuestionXML(currentQuestion, currentAnswers, questionCount);
+                            questionCount++;
+                        }
+                        
+                        currentQuestion = questionMatch[2];
+                        currentAnswers = [];
+                        continue;
+                    }
+                    
+                    // Parse multiple choice answer
+                    const mcMatch = line.match(/^(\*?)([a-z])\)\s+(.+)$/);
+                    if (mcMatch && currentQuestion) {
+                        currentAnswers.push({
+                            type: 'mc',
+                            correct: mcMatch[1] === '*',
+                            text: mcMatch[3]
+                        });
+                        continue;
+                    }
+                    
+                    // Parse multiple answers
+                    const maMatch = line.match(/^\[(\*?)\]\s+(.+)$/);
+                    if (maMatch && currentQuestion) {
+                        currentAnswers.push({
+                            type: 'ma',
+                            correct: maMatch[1] === '*',
+                            text: maMatch[2]
+                        });
+                        continue;
+                    }
+                    
+                    // Parse numerical answer
+                    const numMatch = line.match(/^=\s+(.+)$/);
+                    if (numMatch && currentQuestion) {
+                        currentAnswers.push({
+                            type: 'numerical',
+                            value: numMatch[1]
+                        });
+                        continue;
+                    }
+                }
+                
+                // Save last question
+                if (currentQuestion) {
+                    questionsXML += generateQuestionXML(currentQuestion, currentAnswers, questionCount);
+                }
+                
+                return generateQTIXML(quizTitle, quizDescription, questionsXML);
+            };
+
+            const generateQuestionXML = (questionText, answers, index) => {
+                const questionId = `question_${index + 1}`;
+                const isMultipleAnswers = answers.length > 0 && answers[0].type === 'ma';
+                const isNumerical = answers.length > 0 && answers[0].type === 'numerical';
+                
+                let questionType = 'multiple_choice_question';
+                if (isMultipleAnswers) questionType = 'multiple_answers_question';
+                if (isNumerical) questionType = 'numerical_question';
+                
+                let answersXML = '';
+                if (isNumerical) {
+                    const answerValue = answers[0].value;
+                    answersXML = `
+        <resprocessing>
+          <outcomes>
+            <decvar maxvalue="100" minvalue="0" varname="SCORE" vartype="Decimal"/>
+          </outcomes>
+          <respcondition continue="No">
+            <conditionvar>
+              <varequal respident="response1">${escapeXML(answerValue)}</varequal>
+            </conditionvar>
+            <setvar action="Set" varname="SCORE">100</setvar>
+          </respcondition>
+        </resprocessing>
+        <itemfeedback ident="general_fb">
+          <flow_mat>
+            <material>
+              <mattext texttype="text/html"/>
+            </material>
+          </flow_mat>
+        </itemfeedback>`;
+                } else {
+                    answers.forEach((answer, idx) => {
+                        const answerId = `answer_${idx + 1}`;
+                        const fraction = answer.correct ? 100 : 0;
+                        answersXML += `
+          <response_label ident="${answerId}">
+            <material>
+              <mattext texttype="text/html">${escapeXML(answer.text)}</mattext>
+            </material>
+          </response_label>`;
+                    });
+                    
+                    answersXML = `
+        <response_lid ident="response1" rcardinality="${isMultipleAnswers ? 'Multiple' : 'Single'}">
+          <render_choice>
+            ${answersXML}
+          </render_choice>
+        </response_lid>
+        <resprocessing>
+          <outcomes>
+            <decvar maxvalue="100" minvalue="0" varname="SCORE" vartype="Decimal"/>
+          </outcomes>
+          ${answers.map((answer, idx) => {
+              if (answer.correct) {
+                  return `
+          <respcondition continue="No">
+            <conditionvar>
+              <varequal respident="response1">answer_${idx + 1}</varequal>
+            </conditionvar>
+            <setvar action="Set" varname="SCORE">100</setvar>
+          </respcondition>`;
+              }
+              return '';
+          }).join('')}
+        </resprocessing>`;
+                }
+                
+                return `
+    <item ident="${questionId}" title="Question ${index + 1}">
+      <itemmetadata>
+        <qtimetadata>
+          <qtimetadatafield>
+            <fieldlabel>question_type</fieldlabel>
+            <fieldentry>${questionType}</fieldentry>
+          </qtimetadatafield>
+          <qtimetadatafield>
+            <fieldlabel>points_possible</fieldlabel>
+            <fieldentry>1.0</fieldentry>
+          </qtimetadatafield>
+        </qtimetadata>
+      </itemmetadata>
+      <presentation>
+        <material>
+          <mattext texttype="text/html">${escapeXML(questionText)}</mattext>
+        </material>
+        ${answersXML}
+      </presentation>
+    </item>`;
+            };
+
+            const generateQTIXML = (title, description, questionsXML) => {
+                return `<?xml version="1.0" encoding="UTF-8"?>
+<questestinterop xmlns="http://www.imsglobal.org/xsd/ims_qtiasiv1p2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/ims_qtiasiv1p2 http://www.imsglobal.org/xsd/ims_qtiasiv1p2p1.xsd">
+  <assessment ident="assessment_001" title="${escapeXML(title)}">
+    <qtimetadata>
+      <qtimetadatafield>
+        <fieldlabel>cc_maxattempts</fieldlabel>
+        <fieldentry>1</fieldentry>
+      </qtimetadatafield>
+    </qtimetadata>
+    <section ident="root_section">
+      ${questionsXML}
+    </section>
+  </assessment>
+</questestinterop>`;
+            };
+
+            const generateManifest = () => {
+                return `<?xml version="1.0" encoding="UTF-8"?>
+<manifest identifier="manifest_001" xmlns="http://www.imsglobal.org/xsd/imsccv1p1/imscp_v1p1" xmlns:lom="http://ltsc.ieee.org/xsd/imsccv1p1/LOM/resource" xmlns:lomimscc="http://ltsc.ieee.org/xsd/imsccv1p1/LOM/manifest" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imsccv1p1/imscp_v1p1 http://www.imsglobal.org/profile/cc/ccv1p1/ccv1p1_imscp_v1p2_v1p0.xsd http://ltsc.ieee.org/xsd/imsccv1p1/LOM/resource http://www.imsglobal.org/profile/cc/ccv1p1/LOM/ccv1p1_lomresource_v1p0.xsd http://ltsc.ieee.org/xsd/imsccv1p1/LOM/manifest http://www.imsglobal.org/profile/cc/ccv1p1/LOM/ccv1p1_lommanifest_v1p0.xsd">
+  <metadata>
+    <schema>IMS Content</schema>
+    <schemaversion>1.1.3</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="assessment_001" type="imsqti_xmlv1p2">
+      <file href="assessment.xml"/>
+    </resource>
+  </resources>
+</manifest>`;
+            };
+
+            const escapeXML = (text) => {
+                return text
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&apos;');
+            };
+
+            const loadExample = () => {
+                setTextContent(exampleQuiz);
+                setFileName('sample_quiz');
+                setMessage({ type: 'success', text: 'Example quiz loaded!' });
+            };
+
+            return (
+                <div className="container">
+                    <div className="header">
+                        <h1>📝 Text2QTI Converter</h1>
+                        <p>Convert text files to QTI format for Canvas LMS</p>
+                    </div>
+                    
+                    <div className="content">
+                        <div 
+                            className={`upload-section ${isDragging ? 'drag-over' : ''}`}
+                            onClick={() => fileInputRef.current.click()}
+                            onDragOver={handleDragOver}
+                            onDragLeave={handleDragLeave}
+                            onDrop={handleDrop}
+                        >
+                            <div className="upload-icon">📤</div>
+                            <h2>Upload Your Quiz File</h2>
+                            <p>Drag and drop a .txt file here, or click to browse</p>
+                            <input 
+                                ref={fileInputRef}
+                                type="file" 
+                                accept=".txt" 
+                                onChange={handleFileUpload}
+                                className="file-input"
+                            />
+                            <button className="upload-button">Choose File</button>
+                        </div>
+
+                        <div className="textarea-section">
+                            <h3>Or paste your quiz content here:</h3>
+                            <textarea 
+                                value={textContent}
+                                onChange={(e) => setTextContent(e.target.value)}
+                                placeholder="Paste your quiz content in text2qti format..."
+                            />
+                            <button 
+                                className="convert-button"
+                                onClick={generateQTIZip}
+                                disabled={!textContent.trim()}
+                            >
+                                🚀 Convert to QTI
+                            </button>
+                            <button 
+                                className="upload-button"
+                                onClick={loadExample}
+                                style={{ marginTop: '10px', width: '100%' }}
+                            >
+                                📋 Load Example Quiz
+                            </button>
+                        </div>
+
+                        {message.text && (
+                            <div className={message.type === 'error' ? 'error-message' : 'success-message'}>
+                                {message.text}
+                            </div>
+                        )}
+
+                        <div className="example-section">
+                            <h4>📚 Quick Format Guide</h4>
+                            <div className="example-code">{`Quiz title: My Quiz
+Quiz description: Description here
+
+1. Multiple choice question?
+*a) Correct answer (marked with *)
+b) Wrong answer
+
+2. Multiple answers question?
+[*] Correct answer
+[*] Another correct
+[ ] Wrong answer
+
+3. Numerical question?
+= 42`}</div>
+                        </div>
+
+                        <div className="info-section">
+                            <h3>ℹ️ How to Use</h3>
+                            <ul>
+                                <li>Create your quiz in plain text using the text2qti format</li>
+                                <li>Upload your .txt file or paste the content above</li>
+                                <li>Click "Convert to QTI" to generate a .zip file</li>
+                                <li>Import the .zip file into Canvas: Settings → Import Course Content → QTI .zip file</li>
+                                <li>For full format documentation, visit: <a href="https://github.com/gpoore/text2qti" target="_blank">github.com/gpoore/text2qti</a></li>
+                            </ul>
+                        </div>
+
+                        <div className="info-section">
+                            <h3>⚠️ Important Notes</h3>
+                            <ul>
+                                <li>This is a simplified web-based converter for basic quiz formats</li>
+                                <li>For advanced features (LaTeX, executable code blocks, groups), use the Python CLI tool</li>
+                                <li>Always preview your quiz in Canvas before publishing</li>
+                                <li>Supported question types: Multiple Choice, Multiple Answers, Numerical</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<Text2QTIConverter />, document.getElementById('root'));
+    </script>
+</body>
+</html>
